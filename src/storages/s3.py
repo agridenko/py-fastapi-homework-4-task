@@ -1,3 +1,4 @@
+import mimetypes
 from typing import Union
 
 import aioboto3
@@ -60,7 +61,7 @@ class S3StorageClient(S3StorageInterface):
                     Bucket=self._bucket_name,
                     Key=file_name,
                     Body=file_data,
-                    ContentType="image/jpeg"
+                    ContentType=mimetypes.guess_type(file_name)[0] or "application/octet-stream"
                 )
         except (ConnectionError, HTTPClientError, NoCredentialsError) as e:
             raise S3ConnectionError(f"Failed to connect to S3 storage: {str(e)}") from e
