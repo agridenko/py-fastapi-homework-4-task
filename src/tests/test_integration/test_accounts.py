@@ -536,8 +536,8 @@ async def test_reset_password_invalid_token(client, db_session, seed_user_groups
     """
     Test password reset with an incorrect token.
 
-    Validates that the endpoint returns a 400 status code and an appropriate error message when an invalid token is provided.
-    Also ensures that any invalid token is removed from the database.
+    Validates that an incorrect token returns a 400 status code without invalidating
+    the stored token, which can still be used to reset the password.
     """
     registration_payload = {
         "email": "testuser@example.com",
@@ -558,6 +558,15 @@ async def test_reset_password_invalid_token(client, db_session, seed_user_groups
     response = await client.post("/api/v1/accounts/password-reset/request/", json=reset_request_payload)
     assert response.status_code == 200, "Password reset request failed."
 
+    stmt_token = (
+        select(PasswordResetTokenModel)
+        .where(PasswordResetTokenModel.user_id == user.id)
+    )
+    result_token = await db_session.execute(stmt_token)
+    token_record = result_token.scalars().first()
+    assert token_record is not None, "Password reset token not created."
+    valid_token = token_record.token
+
     reset_complete_payload = {
         "email": registration_payload["email"],
         "token": "incorrect_token",
@@ -567,10 +576,33 @@ async def test_reset_password_invalid_token(client, db_session, seed_user_groups
     assert response.status_code == 400, "Expected status code 400 for invalid token."
     assert response.json()["detail"] == "Invalid email or token.", "Unexpected error message."
 
-    stmt_token = select(PasswordResetTokenModel).where(PasswordResetTokenModel.user_id == user.id)
     result_token = await db_session.execute(stmt_token)
     token_record = result_token.scalars().first()
-    assert token_record is None, "Invalid token was not removed."
+    assert token_record is not None, "The valid reset token should be preserved."
+    assert token_record.token == valid_token, "The stored reset token should remain unchanged."
+
+    valid_reset_payload = {
+        "email": registration_payload["email"],
+        "token": valid_token,
+        "password": "NewSecurePassword123!"
+    }
+    valid_reset_response = await client.post(
+        "/api/v1/accounts/reset-password/complete/",
+        json=valid_reset_payload,
+    )
+    assert valid_reset_response.status_code == 200, (
+        "The preserved token should remain usable."
+    )
+
+    await db_session.refresh(user)
+    assert user.verify_password(valid_reset_payload["password"]), (
+        "Password should be updated."
+    )
+
+    result_token = await db_session.execute(stmt_token)
+    assert result_token.scalars().first() is None, (
+        "The token should be removed after successful use."
+    )
 
 
 @pytest.mark.asyncio

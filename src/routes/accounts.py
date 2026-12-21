@@ -73,90 +73,90 @@ Password:
 </p>
 <p id="password-help" hidden>
 At least 8 characters: an uppercase letter, a lowercase letter,
-a digit, and one of the following symbols: @$!%*?&amp;#. 
+a digit, and one of the following symbols: @$!%*?&amp;#.
 </p>
 <button id="submit-button" type="submit">Confirm</button>
 </form>
 <p id="result" role="status" aria-live="polite"></p>
 
 <script>
-const params = new URLSearchParams(window.location.search); 
-const path = window.location.pathname; 
-const isReset = path.endsWith('/reset-password/complete/'); 
-const isLogin = path.endsWith('/login/'); 
-const form = document.getElementById('action-form'); 
-const email = document.getElementById('email'); 
-const password = document.getElementById('password'); 
-const result = document.getElementById('result'); 
-const button = document.getElementById('submit-button'); 
+const params = new URLSearchParams(window.location.search);
+const path = window.location.pathname;
+const isReset = path.endsWith('/reset-password/complete/');
+const isLogin = path.endsWith('/login/');
+const form = document.getElementById('action-form');
+const email = document.getElementById('email');
+const password = document.getElementById('password');
+const result = document.getElementById('result');
+const button = document.getElementById('submit-button');
 
 document.getElementById('title').textContent = isLogin
 ? 'Log in to your account'
-: (isReset ? 'Reset password' : 'Activate account'); 
-document.getElementById('email-field').hidden = !isLogin; 
-document.getElementById('password-field').hidden = !(isReset || isLogin); 
-document.getElementById('password-help').hidden = !isReset; 
-email.required = isLogin; 
-password.required = isReset || isLogin; 
-password.autocomplete = isLogin ? 'current-password' : 'new-password'; 
-button.textContent = isLogin ? 'Login' : 'Confirm'; 
+: (isReset ? 'Reset password' : 'Activate account');
+document.getElementById('email-field').hidden = !isLogin;
+document.getElementById('password-field').hidden = !(isReset || isLogin);
+document.getElementById('password-help').hidden = !isReset;
+email.required = isLogin;
+password.required = isReset || isLogin;
+password.autocomplete = isLogin ? 'current-password' : 'new-password';
+button.textContent = isLogin ? 'Login' : 'Confirm';
 
-if (!isLogin && (!params.get('email') || !params.get('token'))) { 
-result.textContent = 'The link does not contain an email or token.'; 
-button.disabled = true; 
-} 
+if (!isLogin && (!params.get('email') || !params.get('token'))) {
+result.textContent = 'The link does not contain an email or token.';
+button.disabled = true;
+}
 
-function errorMessage(body) { 
-if (typeof body.detail === 'string') { 
-return body.detail; 
-} 
-if (Array.isArray(body.detail)) { 
-return body.detail.map(item => { 
-const field = (item.loc || []).join('.'); 
-return field + ': ' + item.msg; 
-}).join('; '); 
-} 
-return 'The request failed.'; 
-} 
+function errorMessage(body) {
+if (typeof body.detail === 'string') {
+return body.detail;
+}
+if (Array.isArray(body.detail)) {
+return body.detail.map(item => {
+const field = (item.loc || []).join('.');
+return field + ': ' + item.msg;
+}).join('; ');
+}
+return 'The request failed.';
+}
 
-form.addEventListener('submit', async (event) => { 
-event.preventDefault(); 
-const data = isLogin 
-? {email: email.value.trim(), password: password.value} 
-: {email: params.get('email'), token: params.get('token')}; 
+form.addEventListener('submit', async (event) => {
+event.preventDefault();
+const data = isLogin
+? {email: email.value.trim(), password: password.value}
+: {email: params.get('email'), token: params.get('token')};
 
-if (isReset) { 
-data.password = password.value; 
-} 
+if (isReset) {
+data.password = password.value;
+}
 
-button.disabled = true; 
-result.textContent = 'Sending a request...'; 
+button.disabled = true;
+result.textContent = 'Sending a request...';
 
-try { 
-const response = await fetch(path, { 
-method: 'POST', 
-headers: {'Content-Type': 'application/json'}, 
-body: JSON.stringify(data), 
-cache: 'no-store' 
-}); 
-const body = await response.json(); 
+try {
+const response = await fetch(path, {
+method: 'POST',
+headers: {'Content-Type': 'application/json'},
+body: JSON.stringify(data),
+cache: 'no-store'
+});
+const body = await response.json();
 
-if (!response.ok) { 
-result.textContent = errorMessage(body); 
-return; 
-} 
+if (!response.ok) {
+result.textContent = errorMessage(body);
+return;
+}
 
-result.textContent = isLogin 
-? 'Login completed. The API returned access_token and refresh_token.' 
-: body.message; 
-password.value = ''; 
-form.hidden = true; 
-} catch (error) { 
-result.textContent = 'Error communicating with the server. Try again.'; 
-} finally { 
-button.disabled = false; 
-} 
-}); 
+result.textContent = isLogin
+? 'Login completed. The API returned access_token and refresh_token.'
+: body.message;
+password.value = '';
+form.hidden = true;
+} catch (error) {
+result.textContent = 'Error communicating with the server. Try again.';
+} finally {
+button.disabled = false;
+}
+});
 </script>
 </body>
 </html>
@@ -385,9 +385,6 @@ async def reset_password(
     token_record = result.scalars().first()
 
     if not token_record or token_record.token != data.token:
-        if token_record:
-            await db.delete(token_record)
-            await db.commit()
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid email or token.",
